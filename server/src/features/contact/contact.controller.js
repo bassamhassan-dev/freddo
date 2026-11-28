@@ -1,6 +1,7 @@
 import ContactMessage from './contactMessage.model.js';
 import { catchAsync } from '../../utils/catchAsync.js';
 import { AppError } from '../../utils/AppError.js';
+import { contactReceived } from '../notifications/notification.events.js';
 
 // Contact messages (doc 11). Validation lives in the model; the controller
 // shapes requests and responses only.
@@ -12,13 +13,16 @@ export const create = catchAsync(async (req, res) => {
   if (!name?.trim() || !email?.trim() || !subject?.trim() || !message?.trim()) {
     throw new AppError(400, 'VALIDATION', 'كل الحقول مطلوبة', 'All fields are required');
   }
-  await ContactMessage.create({
+  const created = await ContactMessage.create({
     name,
     email,
     subject,
     message,
     user: req.user?._id,
   });
+  // Sprint 42: the staff actually hears about it now (bell + push + email).
+  // Deferred in Sprint 11 until an email provider existed - it does.
+  await contactReceived(created);
   // No record data leaves this response - just the acknowledgement.
   res.status(201).json({ success: true, data: { received: true } });
 });

@@ -19,6 +19,18 @@ export function roomFor(conversationId) {
   return `chat:${conversationId}`;
 }
 
+// Sprint 42: every authenticated socket also joins a room named after its
+// own user, so a notification reaches that person's open tabs and nobody
+// else's. This is the whole access control of live notifications: a
+// customer is never in an admin's room.
+export function userRoom(userId) {
+  return `notif:${userId}`;
+}
+
+export function emitToUser(userId, event, payload) {
+  io?.to(userRoom(userId)).emit(event, payload);
+}
+
 // REST fallbacks broadcast through the same rooms, never globally, so one
 // customer's messages never leak to another connected customer.
 export function broadcastMessage(conversationId, message) {
@@ -42,6 +54,8 @@ export function attachChatSocket(httpServer) {
 
   io.on('connection', async (socket) => {
     const isAdmin = socket.user.role === 'admin';
+    // Personal notification room (Sprint 42), joined by every role.
+    socket.join(userRoom(socket.user._id));
 
     if (isAdmin) {
       socket.join('chat:admins');

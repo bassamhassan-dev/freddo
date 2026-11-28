@@ -389,5 +389,20 @@
   "admin.menu.confirmDelete": "Delete this item for good?",
   "admin.loyalty.title": "Loyalty rules",
   "admin.loyalty.earnPercent": "Points earned (% of order)",
-  "admin.loyalty.redeemPoints": "Points for a free drink"
+  "admin.loyalty.redeemPoints": "Points for a free drink",
+  "notif.title": "Notifications",
+  "notif.empty": "Nothing yet",
+  "notif.soundOn": "Sound on",
+  "notif.soundOff": "Turn sound on",
+  "notif.push.enable": "Turn on phone notifications",
+  "notif.push.disable": "Turn off phone notifications",
+  "notif.push.blocked": "Notifications are blocked - allow them in the site settings",
+  "notif.push.unsupported": "This browser does not support phone notifications",
+  "notif.push.ios": "On iPhone: add the site to the home screen first, then turn notifications on",
+  "notif.push.unconfigured": "Needs VAPID keys on the server first",
+  "notif.push.checking": "Checking notifications...",
+  "notif.push.busy": "Setting up...",
+  "notif.section.orders": "Orders",
+  "notif.section.reservations": "Reservations",
+  "notif.section.messages": "Messages"
 }

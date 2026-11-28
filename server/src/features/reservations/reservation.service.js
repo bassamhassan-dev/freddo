@@ -2,6 +2,11 @@ import crypto from 'node:crypto';
 import Reservation from './reservation.model.js';
 import Table from './table.model.js';
 import { AppError } from '../../utils/AppError.js';
+import {
+  reservationCancelledByCustomer,
+  reservationPlaced,
+  reservationStatusChanged,
+} from '../notifications/notification.events.js';
 
 // Reservation rules (doc 10). Policies that the doc leaves open live here
 // as named constants, documented in CONVENTIONS.md and the walkthrough:
@@ -93,9 +98,18 @@ export async function createReservation(user, { date, time, guestCount, notes })
   });
 
   try {
-    return await Reservation.create(build());
+    const reservation = await Reservation.create(build());
+    // Sprint 42: the admin hears about it (bell + push + email) and the
+    // customer gets "وصلنا" right away. Awaited so the records exist when
+    // the response returns; mail and push inside run in the background.
+    await reservationPlaced(reservation, user);
+    return reservation;
   } catch (err) {
-    if (err.code === 11000) return Reservation.create(build()); // number collision: retry once
+    if (err.code === 11000) {
+      const retry = await Reservation.create(build()); // number collision: retry once
+      await reservationPlaced(retry, user);
+      return retry;
+    }
     throw err;
   }
 }
@@ -116,6 +130,7 @@ export async function cancelMyReservation(user, id) {
   reservation.status = 'cancelled';
   reservation.cancelledAt = new Date();
   await reservation.save();
+  await reservationCancelledByCustomer(reservation, user);
   return reservation;
 }
 
@@ -171,5 +186,7 @@ export async function setReservationStatus(id, to, { tableId, adminNotes } = {})
 
   reservation.status = to;
   await reservation.save();
+  // Sprint 42: the customer hears every decision on their booking.
+  await reservationStatusChanged(reservation, to);
   return reservation;
 }

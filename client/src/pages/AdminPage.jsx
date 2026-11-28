@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiAdminOrders, apiSetOrderStatus, apiAdminMenu, apiSetAvailability, apiSetDrinkFlag, apiAdminCategories, apiDeleteMenuItem } from '@/api/admin.js';
 import AdminAccounts from '@/components/AdminAccounts.jsx';
 import AdminReviews from '@/components/AdminReviews.jsx';
@@ -18,6 +19,7 @@ import AdminRecipeEditor from '@/components/AdminRecipeEditor.jsx';
 import AdminAnalytics from '@/components/AdminAnalytics.jsx';
 import AdminContent from '@/components/AdminContent.jsx';
 import AdminChat from '@/components/AdminChat.jsx';
+import { useNotificationStore } from '@/store/notifications.js';
 
 // What each status can move to. Display-only: the server validates every
 // transition again through the one shared machine (order.service).
@@ -31,8 +33,15 @@ const NEXT = {
 };
 const STATUS_FILTERS = ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'];
 
+// Sprint 42: the tabs a notification can deep-link into ('/admin?tab=...'),
+// so a push on the phone lands on the board it is about instead of the top
+// of the page.
+const TABS = ['orders', 'menu', 'accounts', 'reviews', 'coupons', 'reservations', 'messages', 'banners', 'analytics', 'chat', 'content'];
+
 export default function AdminPage({ lang }) {
-  const [tab, setTab] = useState('orders'); // orders | menu
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [tab, setTab] = useState(() => (TABS.includes(tabParam) ? tabParam : 'orders')); // orders | menu
   const [statusFilter, setStatusFilter] = useState('pending');
   const [orders, setOrders] = useState(null);
   const [menu, setMenu] = useState(null);
@@ -46,6 +55,28 @@ export default function AdminPage({ lang }) {
       .then((data) => setOrders(data.orders))
       .catch(() => setError(true));
   }, [statusFilter]);
+
+  // Sprint 42: a deep link (bell or phone push) can move the tab from the
+  // outside; the URL stays the source of truth for which tab is open.
+  useEffect(() => {
+    if (tabParam && TABS.includes(tabParam) && tabParam !== tab) setTab(tabParam);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabParam]);
+
+  // ...and a live notification refreshes the board that is already open,
+  // so "a new order arrived" never means "switch tabs to see it".
+  const revision = useNotificationStore((s) => s.revision);
+  const lastType = useNotificationStore((s) => s.lastType);
+  useEffect(() => {
+    if (!revision || !lastType) return;
+    if (tab === 'orders' && (lastType === 'order_new' || lastType === 'order_cancelled')) loadOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
+
+  const selectTab = (next) => {
+    setTab(next);
+    setSearchParams(next === 'orders' ? {} : { tab: next }, { replace: true });
+  };
 
   const loadMenu = useCallback(() => {
     apiAdminMenu()
@@ -90,37 +121,37 @@ export default function AdminPage({ lang }) {
       </h2>
 
       <div className="mb-6 flex justify-center gap-2">
-        <Button size="sm" variant={tab === 'orders' ? 'default' : 'ghost'} onClick={() => setTab('orders')}>
+        <Button size="sm" variant={tab === 'orders' ? 'default' : 'ghost'} onClick={() => selectTab('orders')}>
           {t(lang, 'adminOrdersTab')}
         </Button>
-        <Button size="sm" variant={tab === 'menu' ? 'default' : 'ghost'} onClick={() => setTab('menu')}>
+        <Button size="sm" variant={tab === 'menu' ? 'default' : 'ghost'} onClick={() => selectTab('menu')}>
           {t(lang, 'adminMenuTab')}
         </Button>
-        <Button size="sm" variant={tab === 'accounts' ? 'default' : 'ghost'} onClick={() => setTab('accounts')}>
+        <Button size="sm" variant={tab === 'accounts' ? 'default' : 'ghost'} onClick={() => selectTab('accounts')}>
           {t(lang, 'adminAccountsTab')}
         </Button>
-        <Button size="sm" variant={tab === 'reviews' ? 'default' : 'ghost'} onClick={() => setTab('reviews')}>
+        <Button size="sm" variant={tab === 'reviews' ? 'default' : 'ghost'} onClick={() => selectTab('reviews')}>
           {t(lang, 'adminReviewsTab')}
         </Button>
-        <Button size="sm" variant={tab === 'coupons' ? 'default' : 'ghost'} onClick={() => setTab('coupons')}>
+        <Button size="sm" variant={tab === 'coupons' ? 'default' : 'ghost'} onClick={() => selectTab('coupons')}>
           {t(lang, 'adminCouponsTab')}
         </Button>
-        <Button size="sm" variant={tab === 'reservations' ? 'default' : 'ghost'} onClick={() => setTab('reservations')}>
+        <Button size="sm" variant={tab === 'reservations' ? 'default' : 'ghost'} onClick={() => selectTab('reservations')}>
           {t(lang, 'adminReservationsTab')}
         </Button>
-        <Button size="sm" variant={tab === 'messages' ? 'default' : 'ghost'} onClick={() => setTab('messages')}>
+        <Button size="sm" variant={tab === 'messages' ? 'default' : 'ghost'} onClick={() => selectTab('messages')}>
           {t(lang, 'adminMessagesTab')}
         </Button>
-        <Button size="sm" variant={tab === 'banners' ? 'default' : 'ghost'} onClick={() => setTab('banners')}>
+        <Button size="sm" variant={tab === 'banners' ? 'default' : 'ghost'} onClick={() => selectTab('banners')}>
           {t(lang, 'adminBannersTab')}
         </Button>
-        <Button size="sm" variant={tab === 'analytics' ? 'default' : 'ghost'} onClick={() => setTab('analytics')}>
+        <Button size="sm" variant={tab === 'analytics' ? 'default' : 'ghost'} onClick={() => selectTab('analytics')}>
           {t(lang, 'adminAnalyticsTab')}
         </Button>
-        <Button size="sm" variant={tab === 'chat' ? 'default' : 'ghost'} onClick={() => setTab('chat')}>
+        <Button size="sm" variant={tab === 'chat' ? 'default' : 'ghost'} onClick={() => selectTab('chat')}>
           {t(lang, 'admin.tabs.chat')}
         </Button>
-        <Button size="sm" variant={tab === 'content' ? 'default' : 'ghost'} onClick={() => setTab('content')}>
+        <Button size="sm" variant={tab === 'content' ? 'default' : 'ghost'} onClick={() => selectTab('content')}>
           {t(lang, 'adminContentTab')}
         </Button>
       </div>
@@ -128,8 +159,8 @@ export default function AdminPage({ lang }) {
       {tab === 'accounts' && <AdminAccounts lang={lang} />}
       {tab === 'reviews' && <AdminReviews lang={lang} />}
       {tab === 'coupons' && <AdminCoupons lang={lang} />}
-      {tab === 'reservations' && <AdminReservations lang={lang} />}
-      {tab === 'messages' && <AdminContact lang={lang} />}
+      {tab === 'reservations' && <AdminReservations lang={lang} reloadKey={revision} />}
+      {tab === 'messages' && <AdminContact lang={lang} reloadKey={revision} />}
       {tab === 'chat' && <AdminChat lang={lang} />}
       {tab === 'banners' && <AdminBanners lang={lang} />}
       {tab === 'analytics' && <AdminAnalytics lang={lang} />}

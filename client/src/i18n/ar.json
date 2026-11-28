@@ -389,5 +389,20 @@
   "admin.menu.confirmDelete": "متأكد إنك عايز تمسح الصنف ده؟",
   "admin.loyalty.title": "قواعد نقاط الولاء",
   "admin.loyalty.earnPercent": "نسبة النقاط من الطلب (%)",
-  "admin.loyalty.redeemPoints": "نقاط المشروب المجاني"
+  "admin.loyalty.redeemPoints": "نقاط المشروب المجاني",
+  "notif.title": "الإشعارات",
+  "notif.empty": "مفيش إشعارات لسه",
+  "notif.soundOn": "الصوت شغال",
+  "notif.soundOff": "شغّل الصوت",
+  "notif.push.enable": "شغّل إشعارات الموبايل",
+  "notif.push.disable": "اقفل إشعارات الموبايل",
+  "notif.push.blocked": "المتصفح رافض الإشعارات - فعّلها من إعدادات الموقع",
+  "notif.push.unsupported": "المتصفح ده مش بيدعم إشعارات الموبايل",
+  "notif.push.ios": "على الآيفون: ضيف الموقع للشاشة الرئيسية الأول وبعدين فعّل الإشعارات",
+  "notif.push.unconfigured": "محتاج مفاتيح VAPID في السيرفر الأول",
+  "notif.push.checking": "بنشوف حالة الإشعارات...",
+  "notif.push.busy": "بيتظبط...",
+  "notif.section.orders": "الطلبات",
+  "notif.section.reservations": "الحجوزات",
+  "notif.section.messages": "الرسائل"
 }

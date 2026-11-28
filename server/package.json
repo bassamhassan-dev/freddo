@@ -10,7 +10,8 @@
     "test": "node --test",
     "seed": "node src/seed/seed.js",
     "import-menu": "node src/seed/importMenu.js",
-    "create-admin": "node src/seed/createAdmin.js"
+    "create-admin": "node src/seed/createAdmin.js",
+    "vapid-keys": "node -e \"import('web-push').then((w)=>{const k=w.generateVAPIDKeys();console.log('VAPID_PUBLIC_KEY='+k.publicKey);console.log('VAPID_PRIVATE_KEY='+k.privateKey);})\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -25,7 +26,8 @@
     "mongoose": "^8.8.0",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "mongodb-memory-server": "^10.1.3",

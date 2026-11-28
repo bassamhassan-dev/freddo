@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiMyOrders } from '@/api/orders.js';
 import { formatPrice } from '@/components/MenuItemCard.jsx';
 import { t } from '@/i18n/index.js';
+import { useNotificationStore } from '@/store/notifications.js';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // The customer's order history (doc 9.7), newest first.
@@ -10,11 +11,22 @@ export default function OrdersPage({ lang }) {
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     apiMyOrders()
       .then((data) => setOrders(data.orders))
       .catch(() => setError(true));
   }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  // Sprint 42: an order status notification refreshes this list, so the
+  // customer never has to pull to refresh to see that the order moved.
+  const revision = useNotificationStore((s) => s.revision);
+  const lastType = useNotificationStore((s) => s.lastType);
+  useEffect(() => {
+    if (revision && lastType === 'order_status') load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
 
   return (
     <section className="mx-auto w-full max-w-md px-5 pb-16">

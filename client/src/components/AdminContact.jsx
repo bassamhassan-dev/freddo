@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 // Admin inbox (doc 11): list/search/filter, mark read, archive, notes.
 const STATUS_FILTERS = ['new', 'read', 'archived'];
 
-export default function AdminContact({ lang }) {
+export default function AdminContact({ lang, reloadKey = 0 }) {
   const [status, setStatus] = useState('');
   const [messages, setMessages] = useState(null);
   const [error, setError] = useState(null);
@@ -19,7 +19,9 @@ export default function AdminContact({ lang }) {
       .catch(() => setError(true));
   }, [status]);
 
-  useEffect(() => { load(); }, [load]);
+  // reloadKey (Sprint 42): a live notification for a new message refetches
+  // the inbox.
+  useEffect(() => { load(); }, [load, reloadKey]);
 
   const update = async (id, body) => {
     await apiUpdateContact(id, body);

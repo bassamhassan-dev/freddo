@@ -18,6 +18,7 @@ import contentRouter from './features/content/content.routes.js';
 import marqueeRouter from './features/marquee/marquee.routes.js';
 import uploadRouter from './features/uploads/upload.routes.js';
 import menuRouter from './features/menu/menu.routes.js';
+import notificationRouter from './features/notifications/notification.routes.js';
 import { notFound } from './middleware/notFound.js';
 import { globalErrorHandler } from './middleware/globalErrorHandler.js';
 
@@ -56,6 +57,7 @@ app.use('/api/content', contentRouter);
 app.use('/api/marquee', marqueeRouter);
 app.use('/api/admin/uploads', uploadRouter);
 app.use('/api/menu', menuRouter);
+app.use('/api/notifications', notificationRouter);
 
 app.get('/', (req, res) => {
   res.json({ name: 'Freddo API', status: 'running' });

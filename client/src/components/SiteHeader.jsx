@@ -6,6 +6,7 @@ import { useCartStore, cartCount } from '@/store/cart.js';
 import { t } from '@/i18n/index.js';
 import { Button } from '@/components/ui/button';
 import ChatAvatar from './ChatAvatar.jsx';
+import NotificationBell from './NotificationBell.jsx';
 
 // The header shared by every page. On the homepage it renders as an
 // overlay (transparent, melting into the full-screen hero below it);
@@ -59,7 +60,7 @@ export default function SiteHeader({ lang, onToggleLang, overlay = false }) {
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-x-4 px-5 py-4">
         <Link to="/" className="flex flex-col leading-none">
-          <span className="font-brand text-2xl font-black tracking-wide text-[#fff6e6] [text-shadow:0_0_10px_rgba(255,170,30,.8)] md:text-3xl">
+          <span className="font-brand text-xl font-black tracking-wide text-[#fff6e6] [text-shadow:0_0_10px_rgba(255,170,30,.8)] md:text-3xl">
             FREDDO
           </span>
           <span className="mt-1 text-[11px] font-bold tracking-[0.34em] text-primary">{t(lang, 'appName')}</span>
@@ -79,7 +80,7 @@ export default function SiteHeader({ lang, onToggleLang, overlay = false }) {
 
         <div className="flex items-center gap-2">
           {/* Reservations: the one action Bassam wants unmissable. */}
-          <Link to="/reservations">
+          <Link to="/reservations" className="hidden sm:block">
             <Button size="sm" className="shadow-neon-sm">{t(lang, 'reservationsTitle')}</Button>
           </Link>
           <Link to="/cart">
@@ -87,6 +88,9 @@ export default function SiteHeader({ lang, onToggleLang, overlay = false }) {
               {t(lang, 'cartIcon')}{count > 0 ? ` (${count})` : ''}
             </Button>
           </Link>
+          {/* Sprint 42: the bell for every signed-in account - admins hear
+              about orders and bookings, customers about their own orders. */}
+          <NotificationBell lang={lang} />
           <span className="hidden items-center gap-2 md:flex">
             {status === 'authed' && user ? (
               <Link to="/account">
@@ -144,6 +148,12 @@ export default function SiteHeader({ lang, onToggleLang, overlay = false }) {
                 );
               })}
             </nav>
+            <Link
+              to="/reservations"
+              className="mt-2 rounded-lg px-3 py-2.5 text-base font-bold text-[#ffb21a] transition hover:bg-[#241a10]"
+            >
+              {t(lang, 'reservationsTitle')}
+            </Link>
             <div className="mt-auto flex flex-col gap-2 border-t border-amber-900/40 pt-4">
               {status === 'authed' && user ? (
                 <Link to="/account">

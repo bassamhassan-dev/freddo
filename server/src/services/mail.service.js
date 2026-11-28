@@ -94,3 +94,187 @@ export async function sendOrderConfirmationEmail(user, order) {
     ].join('\n'),
   });
 }
+
+// --- Sprint 42: the notification emails -----------------------------------
+// Same rule as everything above: plain text, Arabic first with an English
+// line under it, and every send goes through sendMailSafe so a dead mail
+// server can never fail an order, a reservation or a contact message.
+//
+// The admin's address is configuration, never a guess:
+// ADMIN_NOTIFY_EMAIL in server/.env (one address, or several separated by
+// commas). Unset means "no admin email" - the in-app bell and Web Push
+// still work, and the server logs that the email was skipped.
+export function adminNotifyAddress() {
+  return (process.env.ADMIN_NOTIFY_EMAIL || '').trim();
+}
+
+const orderLinesText = (order) =>
+  order.items
+    .map((item) => `- ${item.name.ar}${item.variantLabel ? ` (${item.variantLabel.ar})` : ''} × ${item.qty} = ${item.lineTotal} ج.م`)
+    .join('\n');
+
+const fulfillmentText = (order) =>
+  order.fulfillmentType === 'delivery' ? `توصيل - ${order.deliveryAddress}` : 'استلام من الفرع';
+
+export async function sendAdminNewOrderEmail(order) {
+  const to = adminNotifyAddress();
+  if (!to) return { delivered: false, skipped: 'no-admin-address' };
+  return sendMailSafe({
+    to,
+    subject: `Freddo - طلب جديد ${order.orderNumber} / New order`,
+    text: [
+      'طلب جديد وصل ☕',
+      '',
+      `رقم الطلب: ${order.orderNumber}`,
+      `الإجمالي: ${order.total} ج.م (كاش)`,
+      `الاستلام: ${fulfillmentText(order)}`,
+      `العميل: ${order.customer?.name || '-'} · ${order.customer?.phone || '-'}`,
+      '',
+      orderLinesText(order),
+      '',
+      `افتح لوحة الطلبات: ${clientUrl()}/admin?tab=orders`,
+      '',
+      `New order ${order.orderNumber} - ${order.total} EGP, cash.`,
+    ].join('\n'),
+  });
+}
+
+export async function sendAdminOrderCancelledEmail(order) {
+  const to = adminNotifyAddress();
+  if (!to) return { delivered: false, skipped: 'no-admin-address' };
+  return sendMailSafe({
+    to,
+    subject: `Freddo - العميل لغى الطلب ${order.orderNumber} / Order cancelled`,
+    text: [
+      'العميل لغى طلبه.',
+      '',
+      `رقم الطلب: ${order.orderNumber}`,
+      `الإجمالي: ${order.total} ج.م`,
+      `العميل: ${order.customer?.name || '-'} · ${order.customer?.phone || '-'}`,
+      '',
+      `لوحة الطلبات: ${clientUrl()}/admin?tab=orders`,
+      '',
+      `The customer cancelled order ${order.orderNumber}.`,
+    ].join('\n'),
+  });
+}
+
+export async function sendAdminNewReservationEmail(reservation, customer) {
+  const to = adminNotifyAddress();
+  if (!to) return { delivered: false, skipped: 'no-admin-address' };
+  return sendMailSafe({
+    to,
+    subject: `Freddo - حجز جديد ${reservation.reservationNumber} / New reservation`,
+    text: [
+      'حجز جديد مستني تأكيد 📅',
+      '',
+      `رقم الحجز: ${reservation.reservationNumber}`,
+      `التاريخ: ${reservation.date} الساعة ${reservation.time}`,
+      `عدد الأفراد: ${reservation.guestCount}`,
+      `العميل: ${customer?.name || '-'} · ${customer?.email || '-'}${customer?.phone ? ` · ${customer.phone}` : ''}`,
+      reservation.customerNotes ? `ملاحظات: ${reservation.customerNotes}` : '',
+      '',
+      `افتح الحجوزات: ${clientUrl()}/admin?tab=reservations`,
+      '',
+      `New reservation ${reservation.reservationNumber} for ${reservation.guestCount} on ${reservation.date} at ${reservation.time}.`,
+    ]
+      .filter((line) => line !== '')
+      .join('\n'),
+  });
+}
+
+export async function sendAdminReservationCancelledEmail(reservation, customer) {
+  const to = adminNotifyAddress();
+  if (!to) return { delivered: false, skipped: 'no-admin-address' };
+  return sendMailSafe({
+    to,
+    subject: `Freddo - العميل لغى الحجز ${reservation.reservationNumber} / Reservation cancelled`,
+    text: [
+      'العميل لغى حجزه.',
+      '',
+      `رقم الحجز: ${reservation.reservationNumber}`,
+      `التاريخ: ${reservation.date} الساعة ${reservation.time}`,
+      `العميل: ${customer?.name || '-'} · ${customer?.email || '-'}`,
+      '',
+      `الحجوزات: ${clientUrl()}/admin?tab=reservations`,
+      '',
+      `The customer cancelled reservation ${reservation.reservationNumber}.`,
+    ].join('\n'),
+  });
+}
+
+export async function sendAdminContactEmail(message) {
+  const to = adminNotifyAddress();
+  if (!to) return { delivered: false, skipped: 'no-admin-address' };
+  const body = String(message.message || '').slice(0, 800);
+  return sendMailSafe({
+    to,
+    subject: `Freddo - رسالة جديدة: ${message.subject} / New message`,
+    text: [
+      `رسالة جديدة من ${message.name}`,
+      '',
+      `الموضوع: ${message.subject}`,
+      `الإيميل: ${message.email}`,
+      '',
+      body,
+      '',
+      `الرسائل: ${clientUrl()}/admin?tab=messages`,
+    ].join('\n'),
+  });
+}
+
+export async function sendReservationReceivedEmail(user, reservation) {
+  return sendMailSafe({
+    to: user.email,
+    subject: `Freddo - حجزك ${reservation.reservationNumber} وصلنا / Reservation received`,
+    text: [
+      `أهلاً ${user.name}!`,
+      '',
+      'استلمنا حجزك وهنأكده في أقرب وقت، وهنبعتلك إيميل تاني أول ما يتأكد.',
+      '',
+      `رقم الحجز: ${reservation.reservationNumber}`,
+      `التاريخ: ${reservation.date} الساعة ${reservation.time}`,
+      `عدد الأفراد: ${reservation.guestCount}`,
+      '',
+      `We received reservation ${reservation.reservationNumber} and will confirm it shortly.`,
+    ].join('\n'),
+  });
+}
+
+export async function sendReservationStatusEmail(user, reservation, label) {
+  return sendMailSafe({
+    to: user.email,
+    subject: `Freddo - حجزك ${reservation.reservationNumber} / Reservation update`,
+    text: [
+      `أهلاً ${user.name}!`,
+      '',
+      label.ar,
+      '',
+      `رقم الحجز: ${reservation.reservationNumber}`,
+      `التاريخ: ${reservation.date} الساعة ${reservation.time}`,
+      '',
+      label.en,
+      '',
+      `تفاصيل حجزك: ${clientUrl()}/reservations`,
+    ].join('\n'),
+  });
+}
+
+export async function sendOrderStatusEmail(user, order, label) {
+  return sendMailSafe({
+    to: user.email,
+    subject: `Freddo - طلبك ${order.orderNumber} / Order update`,
+    text: [
+      `أهلاً ${user.name}!`,
+      '',
+      label.ar,
+      '',
+      `رقم الطلب: ${order.orderNumber}`,
+      `الإجمالي: ${order.total} ج.م`,
+      '',
+      label.en,
+      '',
+      `تفاصيل طلبك: ${clientUrl()}/orders/${order._id}`,
+    ].join('\n'),
+  });
+}

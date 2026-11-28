@@ -5,6 +5,7 @@ import * as couponService from '../coupons/coupon.service.js';
 import { AppError } from '../../utils/AppError.js';
 import { awardForCompletedOrder, loyaltyDiscountFor, redeemForOrder, refundForCancelledOrder } from '../loyalty/loyalty.service.js';
 import { sendOrderConfirmationEmail } from '../../services/mail.service.js';
+import { orderCancelledByCustomer, orderPlaced, orderStatusChanged } from '../notifications/notification.events.js';
 
 // The order business rules. The single most important one (doc 8.5/9.4):
 // the client sends only slugs, ids and quantities - NEVER prices. Every
@@ -174,11 +175,16 @@ export async function createOrder(user, { phone, notes, lines, idempotencyKey, c
     // deterministic; sendMailSafe swallows transport errors, so a mail
     // outage can never fail a placed order.
     await sendOrderConfirmationEmail(user, order);
+    // Sprint 42: the admin's bell, push and email. The record is awaited
+    // (it must exist before this request ends); email and push inside it
+    // run in the background.
+    await orderPlaced(order);
     return { order, replayed: false };
   } catch (err) {
     if (err.code === 11000 && err.message.includes('orderNumber')) {
       const order = await Order.create(build()); // one retry on number collision
       await sendOrderConfirmationEmail(user, order);
+      await orderPlaced(order);
       return { order, replayed: false };
     }
     if (err.code === 11000 && err.message.includes('idempotencyKey')) {
@@ -219,7 +225,11 @@ export async function cancelMyOrder(orderId, user) {
   if (order.status !== 'pending') {
     throw new AppError(409, 'CANNOT_CANCEL', 'الطلب اتأكد بالفعل ومش ممكن يتلغي', 'The order is already confirmed and can no longer be cancelled');
   }
-  return applyTransition(order, 'cancelled', user._id);
+  const cancelled = await applyTransition(order, 'cancelled', user._id);
+  // The admin hears about a customer cancellation (Sprint 42) - the customer
+  // already got the status notification inside applyTransition.
+  await orderCancelledByCustomer(cancelled);
+  return cancelled;
 }
 
 // The one place status moves: validates the transition, records history.
@@ -238,5 +248,9 @@ export async function applyTransition(order, nextStatus, actorId) {
   await order.save();
   if (nextStatus === 'completed') await awardForCompletedOrder(order);
   if (nextStatus === 'cancelled') await refundForCancelledOrder(order);
+  // Sprint 42: the customer is told about every status change, on every
+  // channel that applies. The order above is already saved, so a
+  // notification failure can only cost a message, never the order.
+  await orderStatusChanged(order, nextStatus);
   return order;
 }

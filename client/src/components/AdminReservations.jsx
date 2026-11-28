@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 // complete, no-show, internal notes.
 const STATUS_FILTERS = ['pending', 'confirmed', 'completed', 'no_show', 'cancelled'];
 
-export default function AdminReservations({ lang }) {
+export default function AdminReservations({ lang, reloadKey = 0 }) {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [status, setStatus] = useState('');
   const [reservations, setReservations] = useState(null);
@@ -25,7 +25,9 @@ export default function AdminReservations({ lang }) {
       .catch(() => setError(true));
   }, [date, status]);
 
-  useEffect(() => { load(); }, [load]);
+  // reloadKey (Sprint 42): a live notification for a new or cancelled
+  // booking refetches the board instead of leaving it stale.
+  useEffect(() => { load(); }, [load, reloadKey]);
   useEffect(() => {
     apiAdminTables().then((data) => setTables(data.tables)).catch(() => {});
   }, []);

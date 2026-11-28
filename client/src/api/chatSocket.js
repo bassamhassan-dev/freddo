@@ -12,7 +12,13 @@ export function getChatSocket(accessToken) {
   socket = io(API_URL, {
     auth: { token: accessToken },
     transports: ['websocket', 'polling'],
-    reconnectionAttempts: 5,
+    // Sprint 42: this socket also carries notifications, and an admin
+    // dashboard stays open all day on a café network. Giving up after five
+    // attempts meant a dropped connection silently never came back; the
+    // reconnect is now unlimited, with a capped delay so it cannot hammer
+    // the server.
+    reconnectionAttempts: Infinity,
+    reconnectionDelayMax: 10000,
   });
   return socket;
 }
