@@ -32,6 +32,14 @@ async function start() {
       d.problems.forEach((x) => console.warn(`[config] ${name}: ${x}`));
     }
     console.log(`[config] SMTP email: ${process.env.SMTP_HOST ? `ON (${process.env.SMTP_HOST})` : 'OFF, SMTP_HOST missing'}`);
+    // Sprint 43: push and the admin email are the two channels that fail
+    // silently on purpose (a notification is a courtesy, never a reason for
+    // an order to fail), so their config has to be visible at boot or not at
+    // all. Names and counts only - never a key and never an address.
+    const vapidMissing = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].filter((k) => !process.env[k]);
+    console.log(`[config] push notifications: ${vapidMissing.length ? `OFF, missing ${vapidMissing.join(', ')} (npm run vapid-keys -w server)` : 'ON'}`);
+    const adminEmails = (process.env.ADMIN_NOTIFY_EMAIL || '').split(',').map((x) => x.trim()).filter(Boolean);
+    console.log(`[config] admin email: ${adminEmails.length ? `ON (${adminEmails.length} address${adminEmails.length > 1 ? 'es' : ''})` : 'OFF, ADMIN_NOTIFY_EMAIL missing'}`);
   });
 }
 
