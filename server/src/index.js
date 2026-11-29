@@ -4,6 +4,7 @@ import app from './app.js';
 import { connectDB } from './config/db.js';
 import { listenHost, listenPort } from './config/listen.js';
 import { mailTransport } from './services/mail.service.js';
+import { emailVerificationRequired } from './config/flags.js';
 import { oauthDiagnostics } from './features/auth/oauth.providers.js';
 import { attachChatSocket } from './features/chat/chat.socket.js';
 
