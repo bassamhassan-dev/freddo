@@ -54,7 +54,9 @@
 | `JWT_ACCESS_SECRET` | **لازم** | نص عشوائي طويل |
 | `JWT_REFRESH_SECRET` | **لازم** | نص عشوائي طويل **مختلف** عن اللي فوق |
 | `ADMIN_EMAIL` `ADMIN_PASSWORD` `ADMIN_NAME` | لازم مرة واحدة | لأمر `create-admin` |
-| `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `MAIL_FROM` | **لازم قبل ما الزباين الحقيقيين يطلبوا** | تحت |
+| `BREVO_API_KEY` `MAIL_FROM` | **لازم قبل ما الزباين الحقيقيين يطلبوا** | تحت. على استضافة قافلة SMTP (زي Railway) ده الطريق الوحيد |
+| `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` | بديل | SMTP عادي، بيتستخدم بس لو `BREVO_API_KEY` فاضي (مش شغال على Railway) |
+| `REQUIRE_EMAIL_VERIFICATION` | اختياري (ديمو) | `false` = العميل بيتأكد تلقائيًا من غير إيميل ويقدر يطلب على طول. الافتراضي `true` |
 | `ADMIN_NOTIFY_EMAIL` | اختياري (موصى بيه) | إيميل الأدمن اللي بيوصله إشعار كل طلب/حجز/رسالة جديدة. ممكن أكتر من إيميل مفصولين بفاصلة. من غيره الإيميل بيتخطى والباقي (الجرس + إشعارات الموبايل) شغال |
 | `VAPID_PUBLIC_KEY` `VAPID_PRIVATE_KEY` `VAPID_SUBJECT` | اختياري (لازم لو عايز إشعارات الموبايل) | تحت، في القسم بتاع Web Push |
 | `CLOUDINARY_CLOUD_NAME` `CLOUDINARY_API_KEY` `CLOUDINARY_API_SECRET` | اختياري (موصى بيه) | الثلاثة مع بعض |
@@ -77,7 +79,7 @@ VITE_API_URL=https://api.اسم-الدومين.com     # في الاستضافة
 
 ### لازم قبل الإطلاق الحقيقي (Blockers)
 1. **MongoDB Atlas**: اعمل حساب على https://www.mongodb.com/atlas > cluster مجاني > Database Access (يوزر وباسورد للداتابيز) > Network Access (اسمح بـIP السيرفر، أو `0.0.0.0/0` لو الاستضافة IP بيتغير) > Connect > Drivers وانسخ الرابط. غيّر `<password>` بالباسورد، وزوّد اسم الداتابيز `/freddo` قبل علامة `?`. ده `MONGO_URI`. ثم: `import-menu --apply` و `create-admin`.
-2. **الإيميل (SMTP)**: ده blocker حقيقي لأن العميل **لازم يأكد إيميله قبل ما يطلب**. من غير SMTP اللينك بيتطبع في كونسول السيرفر بس. أسهل حل: Gmail بـ**App Password** (فعّل 2-Step Verification على الحساب > Security > App passwords): `SMTP_HOST=smtp.gmail.com`، `SMTP_PORT=587`، `SMTP_SECURE=false`، `SMTP_USER=إيميلك`، `SMTP_PASS=الـApp Password` (16 حرف من غير مسافات)، `MAIL_FROM="Freddo <إيميلك>"`. للحجم الأكبر استخدم خدمة زي Brevo أو Resend أو SendGrid بنفس المتغيرات. (البديل: الدخول بجوجل/فيسبوك بيعدّي لأن الإيميل متأكد من المزوّد.)
+2. **الإيميل**: العميل **لازم يأكد إيميله قبل ما يطلب** (إلا لو `REQUIRE_EMAIL_VERIFICATION=false` للديمو)، فلازم إرسال شغال. أسهل وأضمن طريق هو **Brevo API**: اعمل API key من Brevo (SMTP & API → API keys) وحطه في `BREVO_API_KEY`، و`MAIL_FROM` لازم يكون الإيميل المتحقق عندهم. السيرفر بيبعت على `https://api.brevo.com/v3/smtp/email` بـ8 ثواني timeout، وده بيعدي على أي استضافة (SMTP العادي بيتقفل على Railway). بديل لو الاستضافة بتسمح SMTP: Gmail بـ**App Password** (`SMTP_HOST=smtp.gmail.com`، `SMTP_PORT=587`، `SMTP_SECURE=false`، `SMTP_USER`، `SMTP_PASS`) أو Brevo SMTP. من غير أي إعداد، لينك التأكيد بيتطبع في كونسول السيرفر بس. الدخول بجوجل/فيسبوك بيعدّي من غير تأكيد لأن الإيميل متأكد من المزوّد.
 3. **أسرار JWT** الاتنين (فوق).
 4. **الدومين و HTTPS**: لازم الواجهة والسيرفر على **نفس الدومين الأساسي**، مثلًا `freddo.com` للواجهة و `api.freddo.com` للسيرفر. السبب: كوكي تجديد الدخول `SameSite=Lax` (قرار أمان) ومش بيتبعت بين دومينين مختلفين خالص (زي `x.vercel.app` و `y.onrender.com`)، فالدخول هيقع بعد ما الصفحة تتقفل. لا تستخدم دومينين مختلفين.
 5. **استضافة السيرفر** لازم تدعم WebSocket (الشات بيستخدم Socket.IO): Render أو Railway أو VPS. مش Vercel/Netlify Functions. الأمر: build مفيش، start: `npm start -w server`، وحط كل متغيرات `server/.env` في إعدادات الاستضافة. السيرفر بيثق في الـproxy أول ما `NODE_ENV=production` (ده لازم عشان OAuth redirect يطلع https).

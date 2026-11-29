@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import User from './user.model.js';
 import { sendVerificationEmail } from '../../services/mail.service.js';
+import { emailVerificationRequired } from '../../config/flags.js';
 import RefreshToken from './refreshToken.model.js';
 import { AppError } from '../../utils/AppError.js';
 import { ROLES } from '../../utils/roles.js';
@@ -54,14 +55,24 @@ async function issueVerification(user) {
   user.verificationTokenHash = token.hash;
   user.verificationTokenExpiresAt = token.expiresAt;
   await user.save();
-  await sendVerificationEmail(user, token.raw);
+  // Sprint 44: fire-and-forget. A sign-up must answer instantly even when the
+  // mail provider is slow or unreachable (an SMTP send on a host that blocks
+  // port 587 used to hang the request for 100 seconds).
+  void sendVerificationEmail(user, token.raw);
 }
 
 export async function registerCustomer({ name, email, password }) {
   const passwordHash = await User.hashPassword(password);
   try {
     const user = await User.create({ name, email, passwordHash, role: ROLES.CUSTOMER });
-    await issueVerification(user);
+    if (emailVerificationRequired()) {
+      await issueVerification(user);
+    } else {
+      // Demo switch (REQUIRE_EMAIL_VERIFICATION=false): the account starts
+      // verified and no confirmation email is sent at all.
+      user.emailVerifiedAt = new Date();
+      await user.save();
+    }
     return { user, ...(await issueSession(user)) };
   } catch (err) {
     if (err.code === 11000) {

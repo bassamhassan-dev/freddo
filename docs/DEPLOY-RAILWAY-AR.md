@@ -62,14 +62,16 @@ MONGO_URI=mongodb+srv://...
 CLIENT_URL=https://<الدومين اللي هيطلعلك في القطعة ٤>
 JWT_ACCESS_SECRET=...
 JWT_REFRESH_SECRET=...
-SMTP_HOST=smtp-relay.brevo.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=...
-SMTP_PASS=...
+BREVO_API_KEY=...
 MAIL_FROM="Freddo Cafe <الإيميل المتحقق في Brevo>"
 ADMIN_NOTIFY_EMAIL=...
+REQUIRE_EMAIL_VERIFICATION=false
 ```
+
+- **الإيميل على Railway لازم يتبعت من **Brevo API** مش SMTP**: Railway قافل بورتات SMTP الصادرة (25/465/587) على كل الخطط (Free/Trial/Hobby)، فأي محاولة SMTP بتفضل مستنية لحد ما تـtimeout (كانت بتوقف التسجيل ١٠٠ ثانية). حط `BREVO_API_KEY` (Brevo → SMTP & API → API keys) وسيب `SMTP_HOST` و `SMTP_USER` و `SMTP_PASS` فاضيين. المتغيرات القديمة دي بتتجاهل خالص لما المفتاح موجود.
+- **`MAIL_FROM` لازم يكون الإيميل/الدومين المتحقق في Brevo**، وإلا Brevo بيرفض الإرسال (401/400 في اللوج).
+- **`REQUIRE_EMAIL_VERIFICATION=false`** (اختياري، للديمو): بيخلي العميل الجديد متأكد تلقائيًا من غير إيميل تأكيد، ويقدر يطلب على طول. الافتراضي `true` — سيبها فاضية أو `true` في البيع الحقيقي.
+- الإيميل كله بيتبعت في الخلفية: التسجيل والطلب بيرجعوا فورًا حتى لو Brevo وقع.
 
 اختياري: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 
@@ -86,7 +88,8 @@ ADMIN_NOTIFY_EMAIL=...
 4. افتح `https://<الدومين>/` → الموقع.
 5. من **Deploy Logs** اتأكد من السطور:
    ```
-   [config] SMTP email: ON (smtp-relay.brevo.com)
+   [config] email: ON via Brevo API (HTTPS)
+   [config] email verification: ON / OFF (REQUIRE_EMAIL_VERIFICATION=false) - accounts are verified at sign-up
    [config] push notifications: ON / OFF, missing ...
    [config] admin email: ON (1 address) / OFF, ADMIN_NOTIFY_EMAIL missing
    MongoDB connected: freddo

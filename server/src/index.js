@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import app from './app.js';
 import { connectDB } from './config/db.js';
 import { listenHost, listenPort } from './config/listen.js';
+import { mailTransport } from './services/mail.service.js';
 import { oauthDiagnostics } from './features/auth/oauth.providers.js';
 import { attachChatSocket } from './features/chat/chat.socket.js';
 
@@ -39,7 +40,21 @@ async function start() {
         : `[config] ${name} sign-in: OFF, missing ${d.missing.join(', ')}`);
       d.problems.forEach((x) => console.warn(`[config] ${name}: ${x}`));
     }
-    console.log(`[config] SMTP email: ${process.env.SMTP_HOST ? `ON (${process.env.SMTP_HOST})` : 'OFF, SMTP_HOST missing'}`);
+    const mail = mailTransport();
+    console.log(
+      `[config] email: ${
+        mail === 'brevo-api'
+          ? 'ON via Brevo API (HTTPS)'
+          : mail === 'smtp'
+            ? `ON via SMTP (${process.env.SMTP_HOST})`
+            : 'OFF, set BREVO_API_KEY (recommended) or SMTP_HOST'
+      }`
+    );
+    console.log(
+      `[config] email verification: ${
+        emailVerificationRequired() ? 'ON' : 'OFF (REQUIRE_EMAIL_VERIFICATION=false) - accounts are verified at sign-up'
+      }`
+    );
     // Sprint 43: push and the admin email are the two channels that fail
     // silently on purpose (a notification is a courtesy, never a reason for
     // an order to fail), so their config has to be visible at boot or not at

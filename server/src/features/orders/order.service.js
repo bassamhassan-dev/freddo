@@ -3,6 +3,7 @@ import Order, { ORDER_TRANSITIONS } from './order.model.js';
 import MenuItem from '../menu/menuItem.model.js';
 import * as couponService from '../coupons/coupon.service.js';
 import { AppError } from '../../utils/AppError.js';
+import { emailVerificationRequired } from '../../config/flags.js';
 import { awardForCompletedOrder, loyaltyDiscountFor, redeemForOrder, refundForCancelledOrder } from '../loyalty/loyalty.service.js';
 import { sendOrderConfirmationEmail } from '../../services/mail.service.js';
 import { orderCancelledByCustomer, orderPlaced, orderStatusChanged } from '../notifications/notification.events.js';
@@ -84,7 +85,7 @@ export async function createOrder(user, { phone, notes, lines, idempotencyKey, c
   // open to everyone; the gate sits here so it cannot be skipped from the
   // client. OAuth users are verified by the provider, seeded/demo users
   // are verified at seed time.
-  if (user.role === 'customer' && !user.emailVerifiedAt) {
+  if (emailVerificationRequired() && user.role === 'customer' && !user.emailVerifiedAt) {
     throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'أكد إيميلك الأول من اللينك اللي اتبعتلك عشان تقدر تطلب', 'Confirm your email from the link we sent you before ordering');
   }
   const fulfillment = fulfillmentType === 'delivery' ? 'delivery' : 'pickup';
@@ -171,10 +172,10 @@ export async function createOrder(user, { phone, notes, lines, idempotencyKey, c
         // see comment above
       }
     }
-    // Order-confirmation email (Sprint 33). Awaiting keeps tests
-    // deterministic; sendMailSafe swallows transport errors, so a mail
-    // outage can never fail a placed order.
-    await sendOrderConfirmationEmail(user, order);
+    // Order-confirmation email (Sprint 33). Sprint 44: fire-and-forget - the
+    // customer gets their order number now, the email catches up (or fails
+    // loudly in the log) on its own time.
+    void sendOrderConfirmationEmail(user, order);
     // Sprint 42: the admin's bell, push and email. The record is awaited
     // (it must exist before this request ends); email and push inside it
     // run in the background.
@@ -183,7 +184,7 @@ export async function createOrder(user, { phone, notes, lines, idempotencyKey, c
   } catch (err) {
     if (err.code === 11000 && err.message.includes('orderNumber')) {
       const order = await Order.create(build()); // one retry on number collision
-      await sendOrderConfirmationEmail(user, order);
+      void sendOrderConfirmationEmail(user, order);
       await orderPlaced(order);
       return { order, replayed: false };
     }

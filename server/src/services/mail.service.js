@@ -1,12 +1,17 @@
 import nodemailer from 'nodemailer';
 
-// One tiny mail layer for the whole app (Sprint 33). Two modes:
-//  - SMTP configured (SMTP_HOST set): real delivery through nodemailer.
-//  - Not configured: dev fallback. The email is logged to the server
-//    console and appended to `outbox` so tests and local dev can see
-//    exactly what would have been sent. Nothing is lost silently.
-// Every send goes through sendMailSafe, which swallows transport errors:
-// a broken mail server must never fail a registration or an order.
+// One tiny mail layer for the whole app (Sprint 33, Brevo API in Sprint 44).
+// Three modes, picked by what the environment has:
+//  1. BREVO_API_KEY set -> HTTPS API (https://api.brevo.com/v3/smtp/email).
+//     This is the mode to use on a host that blocks outbound SMTP ports -
+//     Railway blocks them, and an SMTP send there hangs until it times out,
+//     which used to freeze a sign-up for 100 seconds.
+//  2. SMTP_HOST set -> nodemailer (works anywhere SMTP is not blocked).
+//  3. Nothing -> dev fallback: the email is logged and appended to `outbox`
+//     so tests and local dev see exactly what would have been sent.
+// Every send goes through sendMailSafe, which swallows transport errors and
+// keeps the promise in `pending` so tests can flush it: a broken mail server
+// must never fail a registration or an order.
 
 export const outbox = [];
 
@@ -23,28 +28,80 @@ const transporter = process.env.SMTP_HOST
 
 const fromAddress = () => process.env.MAIL_FROM || 'Freddo Cafe <no-reply@freddo.local>';
 
+const brevoKey = () => process.env.BREVO_API_KEY || '';
+const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+// Short on purpose: the mail must never be the reason a request hangs.
+const BREVO_TIMEOUT_MS = 8000;
+
+// Which transport the boot log and the health of this feature hang on.
+export function mailTransport() {
+  if (brevoKey()) return 'brevo-api';
+  if (transporter) return 'smtp';
+  return 'none';
+}
+
 export function mailConfigured() {
-  return Boolean(transporter);
+  return mailTransport() !== 'none';
+}
+
+// "Freddo Cafe <no-reply@x>" -> { name, email }; a bare address still works.
+export function parseSender(value) {
+  const match = String(value).match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  if (match) return { name: match[1] || 'Freddo Cafe', email: match[2].trim() };
+  return { name: 'Freddo Cafe', email: String(value).trim() };
+}
+
+async function sendViaBrevo({ to, subject, text }) {
+  const response = await fetch(BREVO_API_URL, {
+    method: 'POST',
+    headers: {
+      'api-key': brevoKey(),
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: JSON.stringify({ sender: parseSender(fromAddress()), to: [{ email: to }], subject, textContent: text }),
+    // No new dependency: fetch + AbortSignal does the timeout.
+    signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`brevo api ${response.status} ${detail}`.trim().slice(0, 200));
+  }
+  return { delivered: true, via: 'brevo-api' };
 }
 
 async function sendMail({ to, subject, text }) {
   const message = { from: fromAddress(), to, subject, text };
+  if (brevoKey()) return sendViaBrevo(message);
   if (!transporter) {
     outbox.push(message);
     console.log(`[mail:dev] to=${to} subject=${subject}`);
     return { delivered: false, logged: true };
   }
   await transporter.sendMail(message);
-  return { delivered: true };
+  return { delivered: true, via: 'smtp' };
 }
 
+// Sends in flight, so a test can wait for the background work it triggered.
+const pending = new Set();
+
 export async function sendMailSafe(message) {
-  try {
-    return await sendMail(message);
-  } catch (err) {
-    console.error(`[mail] send failed for ${message.to}: ${err.message}`);
-    return { delivered: false, error: err.message };
-  }
+  const task = (async () => {
+    try {
+      return await sendMail(message);
+    } catch (err) {
+      console.error(`[mail] send failed for ${message.to}: ${err.message}`);
+      return { delivered: false, error: err.message };
+    }
+  })();
+  pending.add(task);
+  task.finally(() => pending.delete(task));
+  return task;
+}
+
+// Tests only: wait until every background send has settled.
+export async function flushMail() {
+  while (pending.size) await Promise.allSettled([...pending]);
 }
 
 const clientUrl = () => (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');

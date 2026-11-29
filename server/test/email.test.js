@@ -7,7 +7,7 @@ import app from '../src/app.js';
 import User from '../src/features/auth/user.model.js';
 import MenuItem from '../src/features/menu/menuItem.model.js';
 import Order from '../src/features/orders/order.model.js';
-import { outbox } from '../src/services/mail.service.js';
+import { outbox, sendMailSafe, flushMail, mailTransport, parseSender } from '../src/services/mail.service.js';
 
 // Sprint 33: email verification gates ordering, and every placed order
 // triggers a confirmation email. No SMTP in tests - the mail service
@@ -179,4 +179,78 @@ test('orders placed by an admin are not gated on email verification', async () =
     body: { phone: '01012345678', lines: [{ slug: 'email-latte', qty: 1 }] },
   });
   assert.equal(res.status, 201);
+});
+
+// --- Sprint 44: Brevo HTTPS API + never block a request on mail -------------
+// Railway (and most free hosts) block outbound SMTP ports. An SMTP send there
+// hangs until it times out, which froze a sign-up for 100 seconds. So: the
+// Brevo API over HTTPS when BREVO_API_KEY is set, and no flow ever awaits it.
+
+test('the sender is parsed from MAIL_FROM, with or without a display name', () => {
+  assert.deepEqual(parseSender('Freddo Cafe <no-reply@freddo.test>'), { name: 'Freddo Cafe', email: 'no-reply@freddo.test' });
+  assert.deepEqual(parseSender('no-reply@freddo.test'), { name: 'Freddo Cafe', email: 'no-reply@freddo.test' });
+});
+
+test('with BREVO_API_KEY the mail goes over the HTTPS API, and a failure is logged not thrown', async () => {
+  const calls = [];
+  const realFetch = global.fetch;
+  process.env.BREVO_API_KEY = 'test-brevo-key';
+  process.env.MAIL_FROM = 'Freddo Cafe <no-reply@freddo.test>';
+  try {
+    assert.equal(mailTransport(), 'brevo-api');
+
+    global.fetch = async (url, options) => {
+      calls.push({ url: String(url), options });
+      return new Response('{"messageId":"<x@brevo>"}', { status: 201 });
+    };
+    // (no HTTP goes through this stub: sendMailSafe is called directly)
+    const ok = await sendMailSafe({ to: 'guest@freddo.test', subject: 'أهلاً', text: 'body' });
+    assert.equal(ok.delivered, true);
+    assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(calls[0].options.headers['api-key'], 'test-brevo-key');
+    const payload = JSON.parse(calls[0].options.body);
+    assert.deepEqual(payload.sender, { name: 'Freddo Cafe', email: 'no-reply@freddo.test' });
+    assert.deepEqual(payload.to, [{ email: 'guest@freddo.test' }]);
+    assert.equal(payload.subject, 'أهلاً');
+    assert.equal(payload.textContent, 'body');
+    assert.ok(calls[0].options.signal, 'a timeout signal must be attached');
+
+    global.fetch = async () => new Response('{"code":"unauthorized"}', { status: 401 });
+    const failed = await sendMailSafe({ to: 'guest@freddo.test', subject: 's', text: 't' });
+    assert.equal(failed.delivered, false);
+    assert.match(failed.error, /brevo api 401/);
+    await flushMail();
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.BREVO_API_KEY;
+  }
+});
+
+test('registration answers immediately even while the mail provider is still working', async () => {
+  const realFetch = global.fetch;
+  process.env.BREVO_API_KEY = 'test-brevo-key';
+  let releaseMail = null;
+  try {
+    // A Brevo call that stays pending until the test releases it: if the
+    // sign-up awaited the mail, this request would never come back. Every
+    // other URL (the test's own HTTP calls) goes to the real fetch.
+    global.fetch = (url, options) =>
+      String(url).startsWith('https://api.brevo.com')
+        ? new Promise((resolve) => {
+            releaseMail = () => resolve(new Response('{}', { status: 201 }));
+          })
+        : realFetch(url, options);
+
+    const res = await api('/api/auth/register', {
+      method: 'POST',
+      body: { name: 'سرعة', email: 'fast-register@freddo.test', password: 'secret123' },
+    });
+    assert.equal(res.status, 201);
+    assert.ok(releaseMail, 'the confirmation email was started in the background');
+    releaseMail();
+    await flushMail();
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.BREVO_API_KEY;
+  }
 });
