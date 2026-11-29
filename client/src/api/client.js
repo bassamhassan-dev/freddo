@@ -8,7 +8,10 @@
 //
 // The auth store registers itself below, which keeps this module free of
 // store imports (no circular dependencies).
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+// Sprint 44: a production build is served by the API itself, so it talks to
+// its own origin (empty base = relative URLs): no CORS, and the refresh cookie
+// is first-party. Development keeps pointing at the local server.
+const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '');
 
 let accessToken = null;
 let onUnauthorized = null;

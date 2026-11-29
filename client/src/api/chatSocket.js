@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '');
 let socket = null;
 let socketToken = null;
 
@@ -9,7 +9,8 @@ export function getChatSocket(accessToken) {
   if (socket && socketToken === accessToken) return socket;
   if (socket) socket.disconnect();
   socketToken = accessToken;
-  socket = io(API_URL, {
+  // An empty API_URL means "same origin", which io() reads as the current one.
+  socket = io(API_URL || undefined, {
     auth: { token: accessToken },
     transports: ['websocket', 'polling'],
     // Sprint 42: this socket also carries notifications, and an admin

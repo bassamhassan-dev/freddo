@@ -8,7 +8,7 @@ import { t } from '@/i18n/index.js';
 // is a live link into its OAuth flow; an unconfigured one renders disabled
 // with a note that it activates once the keys are dropped in (env-gated,
 // 503 server-side if called anyway - nothing half-works silently).
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '');
 
 const GoogleIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 5.04c1.7 0 3.22.59 4.42 1.74l3.29-3.29C17.74 1.7 15.09.6 12 .6 7.7.6 3.99 3.07 2.18 6.76l3.84 2.98C6.93 7.04 9.24 5.04 12 5.04Z"/><path fill="#4285F4" d="M23.4 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.4a5.47 5.47 0 0 1-2.37 3.59l3.76 2.92c2.2-2.03 3.61-5.02 3.61-8.7Z"/><path fill="#FBBC05" d="M6.03 14.26a7.2 7.2 0 0 1 0-4.52L2.18 6.76a11.42 11.42 0 0 0 0 10.48l3.85-2.98Z"/><path fill="#34A853" d="M12 23.4c3.09 0 5.68-1.02 7.58-2.77l-3.76-2.92c-1.04.7-2.38 1.12-3.82 1.12-2.76 0-5.07-2-5.98-4.7l-3.85 2.98C3.99 20.93 7.7 23.4 12 23.4Z"/></svg>

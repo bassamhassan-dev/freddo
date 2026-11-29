@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -36,7 +39,10 @@ const app = express();
 // trusting the first proxy makes req.protocol https, which the OAuth redirect
 // URI and the Secure cookie both depend on.
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
-app.use(helmet());
+// CSP off: this server now also answers with the built client's index.html
+// (one free service, one origin - see below), and helmet's default policy
+// blocks Google Fonts. The API itself returns JSON, where a CSP means nothing.
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
@@ -58,6 +64,33 @@ app.use('/api/marquee', marqueeRouter);
 app.use('/api/admin/uploads', uploadRouter);
 app.use('/api/menu', menuRouter);
 app.use('/api/notifications', notificationRouter);
+
+// Sprint 44: one free service can host both halves of the project. When the
+// client build exists and we are running in production, this server answers
+// with the built SPA too, so the site and the API share ONE origin: no CORS,
+// and the refresh cookie (SameSite=Lax) is first-party - which is exactly what
+// a free *.onrender.com URL cannot give you across two services.
+// In development the client runs on Vite and this block does nothing.
+const clientDist = fileURLToPath(new URL('../../client/dist', import.meta.url));
+const clientIndex = join(clientDist, 'index.html');
+const servingClient = () => process.env.NODE_ENV === 'production' && existsSync(clientIndex);
+
+app.use(
+  express.static(clientDist, {
+    index: false,
+    maxAge: '1h',
+    // A cached service worker is a broken deploy waiting to happen.
+    setHeaders: (res, path) => {
+      if (path.endsWith('sw.js')) res.setHeader('cache-control', 'no-store');
+    },
+  })
+);
+// Everything that is not the API gets index.html, so /admin and /orders/<id>
+// work on a refresh. /api/* keeps its own 404 JSON.
+app.get(/^\/(?!api\/).*/, (req, res, next) => {
+  if (!servingClient()) return next();
+  res.sendFile(clientIndex);
+});
 
 app.get('/', (req, res) => {
   res.json({ name: 'Freddo API', status: 'running' });
