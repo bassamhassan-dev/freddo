@@ -404,5 +404,6 @@
   "notif.push.busy": "بيتظبط...",
   "notif.section.orders": "الطلبات",
   "notif.section.reservations": "الحجوزات",
-  "notif.section.messages": "الرسائل"
+  "notif.section.messages": "الرسائل",
+  "couponMinOrderNote": "أقل طلب {n} ج.م"
 }

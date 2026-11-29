@@ -93,12 +93,30 @@ export default function AdminCoupons({ lang }) {
               <p className="mt-1 text-xs text-muted-foreground">
                 {t(lang, 'usedCount')}: {coupon.usedCount}
                 {coupon.usageLimitGlobal ? ` / ${coupon.usageLimitGlobal}` : ''}
+                {coupon.minOrderAmount ? ` · ${t(lang, 'couponMinOrderNote').replace('{n}', coupon.minOrderAmount)}` : ''}
                 {coupon.expiresAt ? ` · ${new Date(coupon.expiresAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-EG')}` : ''}
               </p>
             </div>
-            <Button size="sm" variant={coupon.isActive ? 'ghost' : 'default'} onClick={() => toggle(coupon)}>
-              {coupon.isActive ? t(lang, 'deactivate') : t(lang, 'activate')}
-            </Button>
+            <div className="flex items-center gap-2">
+              {/* The minimum order is the rule customers hit first, and it is
+                  the one thing an admin cannot see anywhere else - so it is
+                  editable right here, without deleting the coupon. */}
+              <input
+                className="w-20 rounded-lg border border-border bg-background p-1 text-sm text-foreground"
+                type="number"
+                min="0"
+                defaultValue={coupon.minOrderAmount || 0}
+                aria-label={t(lang, 'couponMinOrderNote').replace('{n}', '')}
+                onBlur={(e) => {
+                  const next = Number(e.target.value);
+                  if (!Number.isFinite(next) || next < 0 || next === (coupon.minOrderAmount || 0)) return;
+                  apiUpdateCoupon(coupon._id, { minOrderAmount: next }).then(load).catch(() => load());
+                }}
+              />
+              <Button size="sm" variant={coupon.isActive ? 'ghost' : 'default'} onClick={() => toggle(coupon)}>
+                {coupon.isActive ? t(lang, 'deactivate') : t(lang, 'activate')}
+              </Button>
+            </div>
           </div>
         ))}
       </div>

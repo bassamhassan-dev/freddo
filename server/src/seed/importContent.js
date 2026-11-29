@@ -62,7 +62,9 @@ export const welcomeCoupon = {
   description: 'خصم ترحيبي ١٠٪ على أول طلب / 10% welcome discount',
   discountType: 'percentage',
   value: 10,
-  minOrderAmount: 100,
+  // No minimum: a welcome coupon that refuses a single coffee is a coupon
+  // the customer never gets to use (Sprint 44 demo finding).
+  minOrderAmount: 0,
   maxDiscountAmount: 50,
   usageLimitPerUser: 1,
 };

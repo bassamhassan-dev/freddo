@@ -404,5 +404,6 @@
   "notif.push.busy": "Setting up...",
   "notif.section.orders": "Orders",
   "notif.section.reservations": "Reservations",
-  "notif.section.messages": "Messages"
+  "notif.section.messages": "Messages",
+  "couponMinOrderNote": "min order {n} EGP"
 }
