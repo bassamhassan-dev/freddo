@@ -7,6 +7,7 @@ import { ROLES } from '../../utils/roles.js';
 import * as chatService from './chat.service.js';
 import { ChatConversation } from './chat.model.js';
 import { broadcastMessage } from './chat.socket.js';
+import { chatMessage } from '../notifications/notification.events.js';
 import { upload } from '../uploads/upload.controller.js';
 import { isCloudinaryConfigured, uploadImage } from '../uploads/cloudinary.service.js';
 
@@ -64,6 +65,13 @@ router.post(
     const conversation = await chatService.getOrCreateConversation(req.user._id);
     const message = await chatService.appendMessage(conversation._id, req.user._id, 'customer', req.body || {}, req.user.name, req.user.avatarUrl);
     broadcastMessage(conversation._id, message.toPublicJSON());
+    void chatMessage({
+      conversationId: conversation._id,
+      senderRole: 'customer',
+      senderName: req.user.name,
+      customerId: req.user._id,
+      preview: chatService.previewFor({ kind: message.kind, text: message.text }),
+    });
     sendSuccess(res, 201, { message: message.toPublicJSON() });
   })
 );
@@ -117,9 +125,16 @@ router.post(
   requireAuth,
   requireRole(ROLES.ADMIN),
   catchAsync(async (req, res) => {
-    await loadAdminConversation(req);
+    const conversation = await loadAdminConversation(req);
     const message = await chatService.appendMessage(req.params.id, req.user._id, 'admin', req.body || {}, req.user.name, req.user.avatarUrl);
     broadcastMessage(req.params.id, message.toPublicJSON());
+    void chatMessage({
+      conversationId: req.params.id,
+      senderRole: 'admin',
+      senderName: req.user.name,
+      customerId: conversation.customer,
+      preview: chatService.previewFor({ kind: message.kind, text: message.text }),
+    });
     sendSuccess(res, 201, { message: message.toPublicJSON() });
   })
 );

@@ -16,6 +16,7 @@ import Notification from '../src/features/notifications/notification.model.js';
 import PushSubscription from '../src/features/notifications/pushSubscription.model.js';
 import { attachChatSocket } from '../src/features/chat/chat.socket.js';
 import { deliver, pushConfigured } from '../src/features/notifications/push.service.js';
+import { clearChatWindows } from '../src/features/notifications/notification.events.js';
 import { outbox } from '../src/services/mail.service.js';
 import { ROLES } from '../src/utils/roles.js';
 import { signAccessToken } from '../src/utils/tokens.js';
@@ -391,4 +392,80 @@ test('the notification never breaks the thing it announces', async () => {
   const order = await placeOrder(customer);
   assert.ok(order.orderNumber);
   assert.equal(await Notification.countDocuments({}), 0);
+});
+
+// --- Sprint 43: chat raises notifications too ---------------------------------
+// S42 kept chat out of the bell ("it has a socket and a counter"). That left a
+// customer waiting with nobody looking at the chat tab, so chat now creates a
+// record for admins, pushes to them, and answers the customer - one record per
+// conversation per five minutes, and an email only while their tab is closed.
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('a customer chat message notifies every admin once per conversation window', async () => {
+  clearChatWindows();
+  const admin = await makeUser('chatadmin1@freddo.test', ROLES.ADMIN);
+  const customer = await makeUser('chatter1@freddo.test');
+
+  const first = await api('/api/chat/mine/messages', { method: 'POST', token: customer.token, body: { text: 'ممكن أطلب؟' } });
+  assert.equal(first.status, 201);
+  const second = await api('/api/chat/mine/messages', { method: 'POST', token: customer.token, body: { text: 'ولو عايز توصيل؟' } });
+  assert.equal(second.status, 201);
+
+  const adminNotes = await Notification.find({ recipient: admin.user._id }).lean();
+  assert.equal(adminNotes.length, 1, 'one record per conversation per window, not one per message');
+  assert.equal(adminNotes[0].type, 'chat_new');
+  assert.equal(adminNotes[0].link, '/admin?tab=chat');
+  assert.ok(adminNotes[0].body.ar.includes('ممكن أطلب'));
+  assert.equal(await Notification.countDocuments({ recipient: customer.user._id }), 0);
+});
+
+test('a customer chat message over the socket notifies admins too', async () => {
+  clearChatWindows();
+  const admin = await makeUser('chatadmin2@freddo.test', ROLES.ADMIN);
+  const customer = await makeUser('chatter2@freddo.test');
+  const socket = await openSocket(customer.token);
+  try {
+    const ack = await socket.emitWithAck('chat:send', { text: 'من السوكت' });
+    assert.equal(ack.ok, true);
+    await wait(120);
+    const adminNotes = await Notification.find({ recipient: admin.user._id }).lean();
+    assert.equal(adminNotes.length, 1);
+    assert.equal(adminNotes[0].type, 'chat_new');
+  } finally {
+    socket.close();
+  }
+});
+
+test('an admin reply notifies the customer and emails only while their tab is closed', async () => {
+  clearChatWindows();
+  const admin = await makeUser('chatadmin3@freddo.test', ROLES.ADMIN);
+  const customer = await makeUser('chatter3@freddo.test');
+  await api('/api/chat/mine/messages', { method: 'POST', token: customer.token, body: { text: 'أهلاً' } });
+  const mine = await api('/api/chat/mine', { token: customer.token });
+  const conversationId = mine.body.data.conversation.id;
+  const before = mailsTo('chatter3@freddo.test').length;
+
+  const reply = await api(`/api/chat/admin/${conversationId}/messages`, { method: 'POST', token: admin.token, body: { text: 'أهلاً بيك، تحت أمرك' } });
+  assert.equal(reply.status, 201);
+  await wait(120);
+
+  const customerNotes = await Notification.find({ recipient: customer.user._id }).lean();
+  assert.equal(customerNotes.length, 1);
+  assert.equal(customerNotes[0].type, 'chat_reply');
+  assert.equal(customerNotes[0].link, '/?chat=open');
+  assert.equal(mailsTo('chatter3@freddo.test').length, before + 1, 'no open tab: the reply goes out by email');
+
+  // With a tab open, the live chat is the notification - no second email.
+  const socket = await openSocket(customer.token);
+  try {
+    await wait(120);
+    clearChatWindows();
+    await api(`/api/chat/admin/${conversationId}/messages`, { method: 'POST', token: admin.token, body: { text: 'وصلت؟' } });
+    await wait(150);
+    assert.equal(mailsTo('chatter3@freddo.test').length, before + 1, 'an open tab must not also get an email');
+    assert.equal(await Notification.countDocuments({ recipient: customer.user._id }), 2);
+  } finally {
+    socket.close();
+  }
 });

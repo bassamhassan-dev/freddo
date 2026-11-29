@@ -1,6 +1,7 @@
 import User from '../auth/user.model.js';
 import * as notifications from './notification.service.js';
 import { pushToUsers } from './push.service.js';
+import { isUserOnline } from '../chat/chat.socket.js';
 import {
   sendAdminNewOrderEmail,
   sendAdminOrderCancelledEmail,
@@ -10,6 +11,7 @@ import {
   sendReservationReceivedEmail,
   sendReservationStatusEmail,
   sendOrderStatusEmail,
+  sendChatReplyEmail,
 } from '../../services/mail.service.js';
 
 // Sprint 42, the domain half: which event tells whom, in what words, on
@@ -242,5 +244,69 @@ export function contactReceived(message) {
     const admins = await notifications.notifyAdmins(payload);
     void sendAdminContactEmail(message);
     push(admins, payload, 'messages');
+  });
+}
+
+// --- Chat -----------------------------------------------------------------
+// Sprint 43 changed an S42 decision: chat used to sit outside the bell
+// ("it already has a socket and an unread counter"). That only held while the
+// admin was looking at the chat tab, and failed everywhere else - another tab,
+// a phone in a pocket, a customer waiting on a reply. Chat now raises the same
+// channels as everything else, with two rules that keep it quiet:
+//   - one record per conversation per 5 minutes, not one per message; the
+//     exact count still lives in the chat tab's unread counter, so nothing is
+//     lost and nothing is said twice;
+//   - the customer gets an email only when no tab of theirs is open, so an
+//     active conversation never turns into a mailbox.
+// The window is in memory, like the login rate limit: one server, and a
+// restart only means the next message is allowed through.
+const CHAT_WINDOW_MS = 5 * 60 * 1000;
+const chatQuietUntil = new Map();
+
+function inChatWindow(key) {
+  const now = Date.now();
+  if ((chatQuietUntil.get(key) || 0) > now) return true;
+  chatQuietUntil.set(key, now + CHAT_WINDOW_MS);
+  if (chatQuietUntil.size > 500) {
+    for (const [k, until] of chatQuietUntil) if (until < now) chatQuietUntil.delete(k);
+  }
+  return false;
+}
+
+// Tests need a clean window between cases.
+export function clearChatWindows() {
+  chatQuietUntil.clear();
+}
+
+export function chatMessage({ conversationId, senderRole, senderName, customerId, preview }) {
+  return safe('chat message', async () => {
+    const text = String(preview || '').slice(0, 120);
+    if (inChatWindow(`${senderRole}:${conversationId}`)) return;
+
+    if (senderRole === 'customer') {
+      const payload = {
+        type: 'chat_new',
+        title: { ar: 'رسالة جديدة', en: 'New message' },
+        body: { ar: `${senderName || 'عميل'}: ${text}`, en: `${senderName || 'A customer'}: ${text}` },
+        link: '/admin?tab=chat',
+        refId: String(conversationId),
+      };
+      const admins = await notifications.notifyAdmins(payload);
+      push(admins, payload, 'messages');
+      return;
+    }
+
+    if (!customerId) return;
+    await notifications.notifyUser(customerId, {
+      type: 'chat_reply',
+      title: { ar: 'رد من فريدو', en: 'Reply from Freddo' },
+      body: { ar: text, en: text },
+      link: '/?chat=open',
+      refId: String(conversationId),
+    });
+    // An open chat tab is the notification; the email is for a closed one.
+    if (isUserOnline(customerId)) return;
+    const user = await User.findById(customerId).select('name email').lean();
+    if (user?.email) void sendChatReplyEmail(user, text);
   });
 }

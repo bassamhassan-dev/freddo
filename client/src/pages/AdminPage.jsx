@@ -19,6 +19,7 @@ import AdminRecipeEditor from '@/components/AdminRecipeEditor.jsx';
 import AdminAnalytics from '@/components/AdminAnalytics.jsx';
 import AdminContent from '@/components/AdminContent.jsx';
 import AdminChat from '@/components/AdminChat.jsx';
+import { adminListChats } from '@/api/chat.js';
 import { useNotificationStore } from '@/store/notifications.js';
 
 // What each status can move to. Display-only: the server validates every
@@ -66,12 +67,35 @@ export default function AdminPage({ lang }) {
   // ...and a live notification refreshes the board that is already open,
   // so "a new order arrived" never means "switch tabs to see it".
   const revision = useNotificationStore((s) => s.revision);
+  // Sprint 43: how many chat messages are waiting, shown on the chat tab so an
+  // admin sitting on the orders board still sees the queue. Same numbers the
+  // chat tab itself shows; refreshed on every live event and every 30s (the
+  // chat list is the source of truth, not a separate counter).
+  const [chatUnread, setChatUnread] = useState(0);
   const lastType = useNotificationStore((s) => s.lastType);
   useEffect(() => {
     if (!revision || !lastType) return;
     if (tab === 'orders' && (lastType === 'order_new' || lastType === 'order_cancelled')) loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision]);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      adminListChats()
+        .then(({ data }) => {
+          if (!alive) return;
+          setChatUnread((data.conversations || []).reduce((n, c) => n + (c.unreadForAdmin || 0), 0));
+        })
+        .catch(() => {});
+    load();
+    const interval = setInterval(load, 30000);
+    return () => {
+      alive = false;
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision, tab]);
 
   const selectTab = (next) => {
     setTab(next);
@@ -150,6 +174,11 @@ export default function AdminPage({ lang }) {
         </Button>
         <Button size="sm" variant={tab === 'chat' ? 'default' : 'ghost'} onClick={() => selectTab('chat')}>
           {t(lang, 'admin.tabs.chat')}
+          {chatUnread > 0 && (
+            <span className="ms-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">
+              {chatUnread > 9 ? '9+' : chatUnread}
+            </span>
+          )}
         </Button>
         <Button size="sm" variant={tab === 'content' ? 'default' : 'ghost'} onClick={() => selectTab('content')}>
           {t(lang, 'adminContentTab')}

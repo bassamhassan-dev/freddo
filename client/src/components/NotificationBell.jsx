@@ -28,6 +28,8 @@ const SECTION_OF = {
   reservation_cancelled: 'reservations',
   reservation_status: 'reservations',
   contact_new: 'messages',
+  chat_new: 'messages',
+  chat_reply: 'messages',
 };
 
 function whenText(value, lang) {

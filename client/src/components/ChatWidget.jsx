@@ -36,6 +36,14 @@ export default function ChatWidget({ lang }) {
     setUploadsOn(data.uploadsEnabled !== false);
   }, []);
 
+  // Sprint 43: a notification deep-links to /?chat=open, so tapping it opens
+  // the conversation instead of dropping the customer on the homepage to hunt
+  // for the bubble.
+  useEffect(() => {
+    if (!isCustomer) return;
+    if (new URLSearchParams(window.location.search).get('chat') === 'open') setOpen(true);
+  }, [isCustomer]);
+
   useEffect(() => {
     if (!isCustomer || !open) return;
     load().catch(() => {});

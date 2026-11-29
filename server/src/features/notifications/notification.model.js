@@ -18,6 +18,8 @@ export const NOTIFICATION_TYPES = [
   'reservation_cancelled', // -> admins
   'reservation_status', // -> the customer
   'contact_new', // -> admins
+  'chat_new', // -> admins (a customer wrote in the support chat)
+  'chat_reply', // -> the customer (an admin answered)
 ];
 
 const bilingual = (required = true) => ({

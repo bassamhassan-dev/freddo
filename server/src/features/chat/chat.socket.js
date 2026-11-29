@@ -3,6 +3,7 @@ import { verifyAccessToken } from '../../utils/tokens.js';
 import User from '../auth/user.model.js';
 import * as chatService from './chat.service.js';
 import { ChatConversation } from './chat.model.js';
+import { chatMessage } from '../notifications/notification.events.js';
 
 // Sprint 26: the real-time side of the support chat. One Socket.IO server
 // per HTTP server; every socket authenticates with the same JWT access
@@ -29,6 +30,12 @@ export function userRoom(userId) {
 
 export function emitToUser(userId, event, payload) {
   io?.to(userRoom(userId)).emit(event, payload);
+}
+
+// Sprint 43: "is anyone of this person's tabs open right now?" - the chat
+// email is only worth sending when nobody is looking at the chat.
+export function isUserOnline(userId) {
+  return (io?.sockets?.adapter?.rooms?.get(userRoom(userId))?.size || 0) > 0;
 }
 
 // REST fallbacks broadcast through the same rooms, never globally, so one
@@ -81,17 +88,29 @@ export function attachChatSocket(httpServer) {
       try {
         let conversationId;
         let senderRole;
+        let customerId = socket.user._id;
         if (isAdmin) {
-          const exists = await ChatConversation.exists({ _id: body?.conversationId });
-          if (!exists) return ack?.({ error: 'not_found' });
+          const conversation = await ChatConversation.findById(body?.conversationId).select('customer').lean();
+          if (!conversation) return ack?.({ error: 'not_found' });
           conversationId = body.conversationId;
           senderRole = 'admin';
+          customerId = conversation.customer;
         } else {
           conversationId = socket.data.conversationId;
           senderRole = 'customer';
         }
         const message = await chatService.appendMessage(conversationId, socket.user._id, senderRole, body || {}, socket.user.name, socket.user.avatarUrl);
         broadcastMessage(conversationId, message.toPublicJSON());
+        // Sprint 43: the chat now raises a notification too (bell, push, and a
+        // customer email when their tab is closed). Fire-and-forget: a
+        // courtesy never delays the message itself.
+        void chatMessage({
+          conversationId,
+          senderRole,
+          senderName: socket.user.name,
+          customerId,
+          preview: chatService.previewFor({ kind: message.kind, text: message.text }),
+        });
         ack?.({ ok: true, message: message.toPublicJSON() });
       } catch (err) {
         ack?.({ error: err.code === 'VALIDATION' ? 'empty' : 'failed' });

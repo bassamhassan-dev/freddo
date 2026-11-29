@@ -278,3 +278,25 @@ export async function sendOrderStatusEmail(user, order, label) {
     ].join('\n'),
   });
 }
+
+// Sprint 43: an admin answered the support chat. Sent only when no tab of the
+// customer's is open (the chat widget already shows the reply live), and
+// throttled by the chat window in notification.events - a conversation is not
+// a reason to fill a mailbox.
+export async function sendChatReplyEmail(user, preview) {
+  return sendMailSafe({
+    to: user.email,
+    subject: 'Freddo - رد على رسالتك / Reply to your message',
+    text: [
+      `أهلاً ${user.name}!`,
+      '',
+      'فريق فريدو رد على رسالتك:',
+      preview,
+      '',
+      'Freddo replied to your message:',
+      preview,
+      '',
+      `افتح المحادثة: ${clientUrl()}/?chat=open`,
+    ].join('\n'),
+  });
+}
