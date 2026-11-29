@@ -10,6 +10,7 @@
     "test": "node --test",
     "seed": "node src/seed/seed.js",
     "import-menu": "node src/seed/importMenu.js",
+    "import-content": "node src/seed/importContent.js",
     "create-admin": "node src/seed/createAdmin.js",
     "vapid-keys": "node -e \"import('web-push').then((w)=>{const k=w.generateVAPIDKeys();console.log('VAPID_PUBLIC_KEY='+k.publicKey);console.log('VAPID_PRIVATE_KEY='+k.privateKey);})\""
   },

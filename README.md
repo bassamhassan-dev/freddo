@@ -149,7 +149,16 @@ npm run dev:client   # frontend only, http://localhost:5173
 ## Seed the menu
 
 ```bash
-npm run seed         # loads 11 sample bilingual menu items (safe to re-run)
+npm run seed         # dev only: sample menu + demo customer + fake orders
+```
+
+**On a real database, never run `seed`.** Use the two insert-only importers
+instead - they add what is missing and never overwrite an admin edit:
+
+```bash
+npm run import-menu -w server -- --apply   # the real printed menu (66 items)
+npm run import-content -w server           # tables, marquee, social links,
+                                           # sample banners, WELCOME10 coupon
 ```
 
 ## API

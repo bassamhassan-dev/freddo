@@ -62,6 +62,7 @@
    npm install
    npm run import-menu -w server            # تجربة، مفيش كتابة
    npm run import-menu -w server -- --apply # بيكتب المنيو الحقيقي (66 صنف)
+   npm run import-content -w server         # الترابيزات + الماركي + السوشيال + البانرات + كوبون WELCOME10
    npm run create-admin -w server           # بينشئ الأدمن من ADMIN_EMAIL/PASSWORD
    ```
    ⚠️ **ممنوع `npm run seed`** على داتابيز حقيقية — ده بيمسح ويعيد الزرع.
