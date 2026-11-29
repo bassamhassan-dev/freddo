@@ -139,12 +139,12 @@ export default function AdminPage({ lang }) {
   };
 
   return (
-    <section className="mx-auto w-full max-w-3xl px-5 pb-16">
-      <h2 className="mb-6 text-center text-3xl font-black text-primary [text-shadow:0_0_14px_rgba(255,150,20,.6)]">
+    <section className="mx-auto w-full max-w-3xl px-3 pb-16 sm:px-5">
+      <h2 className="mb-5 text-center text-2xl font-black text-primary [text-shadow:0_0_14px_rgba(255,150,20,.6)] sm:mb-6 sm:text-3xl">
         {t(lang, 'adminWorkspace')}
       </h2>
 
-      <div className="mb-6 flex justify-center gap-2">
+      <div className="mb-5 flex flex-wrap justify-center gap-2 sm:mb-6">
         <Button size="sm" variant={tab === 'orders' ? 'default' : 'ghost'} onClick={() => selectTab('orders')}>
           {t(lang, 'adminOrdersTab')}
         </Button>
