@@ -8,16 +8,17 @@ import { t } from '@/i18n/index.js';
 // refresh cookie, so a single refresh call restores the session and we
 // route to the role's home like any other login.
 export default function OAuthCallbackPage({ lang }) {
-  const bootstrap = useAuthStore((s) => s.bootstrap);
+  const restoreSession = useAuthStore((s) => s.restoreSession);
   const navigate = useNavigate();
 
   useEffect(() => {
     (async () => {
-      await bootstrap();
+      const restored = await restoreSession();
+      if (!restored) console.warn('[oauth] session restore after callback failed');
       const { user } = useAuthStore.getState();
       navigate(user ? homeForRole(user.role) : '/login?oauthError=OAUTH_FAILED', { replace: true });
     })();
-  }, [bootstrap, navigate]);
+  }, [restoreSession, navigate]);
 
   return <p className="py-20 text-center text-secondary">{t(lang, 'oauthWorking')}</p>;
 }

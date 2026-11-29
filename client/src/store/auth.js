@@ -84,6 +84,12 @@ export const useAuthStore = create((set, get) => ({
     await refreshOnce();
   },
 
+  // Forced refresh for the OAuth callback page: the server has just set the
+  // refresh cookie, but this browser may have no session hint yet (first
+  // Google sign-in, incognito, or right after a logout) - bootstrap() would
+  // skip the refresh and report a failure that never happened.
+  restoreSession: () => refreshOnce(),
+
   async logout() {
     try {
       await apiLogout();

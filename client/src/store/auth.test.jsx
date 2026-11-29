@@ -30,6 +30,15 @@ describe('auth store refresh discipline', () => {
     expect(useAuthStore.getState().status).toBe('guest');
   });
 
+  it('restoreSession refreshes even with no session hint', async () => {
+    apiRefresh.mockResolvedValue({ user: { id: 'u2', name: 'باسم' }, accessToken: 'tok2' });
+    const restored = await useAuthStore.getState().restoreSession();
+    expect(restored).toBe(true);
+    expect(apiRefresh).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('freddo-session')).toBe('1');
+    expect(useAuthStore.getState().status).toBe('authed');
+  });
+
   it('bootstrap with a hint restores the session', async () => {
     localStorage.setItem('freddo-session', '1');
     apiRefresh.mockResolvedValue({ user: { id: 'u1', name: 'باسم' }, accessToken: 'tok1' });
