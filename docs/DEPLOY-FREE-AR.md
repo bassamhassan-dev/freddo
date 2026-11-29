@@ -62,6 +62,7 @@
    npm install
    npm run import-menu -w server            # تجربة، مفيش كتابة
    npm run import-menu -w server -- --apply # بيكتب المنيو الحقيقي (66 صنف)
+   npm run import-content -w server -- --dry-run   # الأول: يقولك الناقص من غير ما يكتب
    npm run import-content -w server         # الترابيزات + الماركي + السوشيال + البانرات + كوبون WELCOME10
    npm run create-admin -w server           # بينشئ الأدمن من ADMIN_EMAIL/PASSWORD
    ```

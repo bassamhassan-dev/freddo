@@ -96,3 +96,21 @@ test('it only fills what is missing', async () => {
   assert.equal(created.banners, 1);
   assert.equal(await Banner.countDocuments(), 9);
 });
+
+test('--dry-run reports what is missing and writes nothing', async () => {
+  const planned = await importContent({ dryRun: true });
+  assert.equal(planned.banners, 9, 'all four placements, hero included');
+  assert.equal(planned.tables, 6);
+  assert.equal(planned.marquee, 1);
+  assert.equal(planned.socials, 3);
+  assert.equal(planned.coupons, 1);
+
+  assert.equal(await Banner.countDocuments({}), 0);
+  assert.equal(await Table.countDocuments({}), 0);
+  assert.equal(await Coupon.countDocuments({}), 0);
+
+  // After a real import the same dry run reports nothing left to create.
+  await importContent();
+  const after = await importContent({ dryRun: true });
+  assert.deepEqual(after, { tables: 0, marquee: 0, socials: 0, banners: 0, coupons: 0 });
+});

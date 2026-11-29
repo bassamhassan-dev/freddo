@@ -108,7 +108,7 @@ REQUIRE_EMAIL_VERIFICATION=false
 
 اتبع في `docs/DEPLOY-FREE-AR.md`:
 - **الخطوة ١**: Atlas M0 → `MONGO_URI`.
-- **الخطوة ٢**: `npm run import-menu -w server -- --apply` ثم `npm run import-content -w server` (ترابيزات + ماركي + سوشيال + بانرات + كوبون WELCOME10، إدخال بس) ثم `npm run create-admin -w server` **من جهازك** (Railway Free مالوش shell في المتصفح؛ ولو حبيت تستخدم Railway CLI: `railway run npm run create-admin` بيشغّل الأمر محليًا بمتغيرات الخدمة).
+- **الخطوة ٢**: `npm run import-menu -w server -- --apply` ثم `npm run import-content -w server -- --dry-run` (يقولك الناقص) و`npm run import-content -w server` (ترابيزات + ماركي + سوشيال + بانرات + كوبون WELCOME10، إدخال بس) ثم `npm run create-admin -w server` **من جهازك** (Railway Free مالوش shell في المتصفح؛ ولو حبيت تستخدم Railway CLI: `railway run npm run create-admin` بيشغّل الأمر محليًا بمتغيرات الخدمة).
 - **الخطوة ٣**: Brevo + بريد متحقق + `ADMIN_NOTIFY_EMAIL`.
 
 ## الفروق عن دليل Render (لو هتختار)

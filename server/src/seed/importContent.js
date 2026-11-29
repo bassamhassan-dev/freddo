@@ -67,54 +67,60 @@ export const welcomeCoupon = {
   usageLimitPerUser: 1,
 };
 
-// Returns how many documents were actually created. Anything that already
-// existed is counted as 0 and left exactly as it was.
-export async function importContent() {
+// One insert-only write, or - with dryRun - the same question asked without
+// writing: "is this missing?". Returns 1 when the document would be created
+// (or was), 0 when it is already there and is being left alone.
+async function ensure(Model, filter, doc, dryRun) {
+  if (dryRun) return (await Model.exists(filter)) ? 0 : 1;
+  const res = await Model.updateOne(filter, { $setOnInsert: doc }, { upsert: true });
+  return res.upsertedCount ? 1 : 0;
+}
+
+// Returns how many documents were actually created (or, with dryRun, how
+// many are missing). Anything that already existed is counted as 0 and left
+// exactly as it was.
+export async function importContent({ dryRun = false } = {}) {
   const created = { tables: 0, marquee: 0, socials: 0, banners: 0, coupons: 0 };
 
   for (const table of tables) {
-    const res = await Table.updateOne({ number: table.number }, { $setOnInsert: table }, { upsert: true });
-    if (res.upsertedCount) created.tables += 1;
+    created.tables += await ensure(Table, { number: table.number }, table, dryRun);
   }
 
-  const marquee = await Marquee.updateOne({ singleton: 'main' }, { $setOnInsert: defaultMarquee }, { upsert: true });
-  if (marquee.upsertedCount) created.marquee += 1;
+  created.marquee += await ensure(Marquee, { singleton: 'main' }, defaultMarquee, dryRun);
 
   for (const social of defaultSocials) {
-    const res = await SiteContent.updateOne(
-      { key: social.key },
-      { $setOnInsert: { key: social.key, value: { ar: social.url, en: social.url } } },
-      { upsert: true }
-    );
-    if (res.upsertedCount) created.socials += 1;
+    const doc = { key: social.key, value: { ar: social.url, en: social.url } };
+    created.socials += await ensure(SiteContent, { key: social.key }, doc, dryRun);
   }
 
   for (const banner of sampleBanners) {
-    const res = await Banner.updateOne(
-      // Keyed by placement + slot, not by title: an admin who renames a
-      // banner must not get a duplicate on the next run.
-      { placement: banner.placement, sortOrder: banner.sortOrder },
-      { $setOnInsert: banner },
-      { upsert: true }
-    );
-    if (res.upsertedCount) created.banners += 1;
+    // Keyed by placement + slot, not by title: an admin who renames a banner
+    // must not get a duplicate on the next run.
+    created.banners += await ensure(Banner, { placement: banner.placement, sortOrder: banner.sortOrder }, banner, dryRun);
   }
 
-  const coupon = await Coupon.updateOne({ code: welcomeCoupon.code }, { $setOnInsert: welcomeCoupon }, { upsert: true });
-  if (coupon.upsertedCount) created.coupons += 1;
+  created.coupons += await ensure(Coupon, { code: welcomeCoupon.code }, welcomeCoupon, dryRun);
 
   return created;
 }
 
 if (process.argv[1] && process.argv[1].endsWith('importContent.js')) {
   (async () => {
+    // --dry-run answers "what is missing?" without writing anything, so the
+    // command is safe to run on a live database before deciding to import.
+    const dryRun = process.argv.includes('--dry-run');
     await connectDB();
-    const created = await importContent();
-    console.log(
-      `Content imported: ${created.tables} tables, ${created.marquee} marquee, ${created.socials} social links, ` +
-        `${created.banners} banners, ${created.coupons} coupons / محتوى الموقع اتحمّل`
-    );
-    console.log('Insert-only: anything that already existed was left untouched / مفيش حاجة موجودة اتغيّرت');
+    const created = await importContent({ dryRun });
+    const counts =
+      `${created.tables} tables, ${created.marquee} marquee, ${created.socials} social links, ` +
+      `${created.banners} banners, ${created.coupons} coupons`;
+    if (dryRun) {
+      console.log(`Dry run - would create: ${counts} / تجربة بس - ده اللي هيتضاف`);
+      console.log('Nothing was written. Run the same command without --dry-run to import / مفيش حاجة اتكتبت، شغّله من غير --dry-run عشان تحمّل');
+    } else {
+      console.log(`Content imported: ${counts} / محتوى الموقع اتحمّل`);
+      console.log('Insert-only: anything that already existed was left untouched / مفيش حاجة موجودة اتغيّرت');
+    }
     await mongoose.disconnect();
   })().catch((err) => {
     console.error(err.message);

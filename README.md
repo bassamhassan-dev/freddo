@@ -159,6 +159,7 @@ instead - they add what is missing and never overwrite an admin edit:
 npm run import-menu -w server -- --apply   # the real printed menu (66 items)
 npm run import-content -w server           # tables, marquee, social links,
                                            # sample banners, WELCOME10 coupon
+npm run import-content -w server -- --dry-run   # only report what is missing
 ```
 
 ## API
